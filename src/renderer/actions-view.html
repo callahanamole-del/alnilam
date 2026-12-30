@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>AmTools · Actions View</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="framework.js" defer></script>
+  <script src="actions-view.js" defer></script>
+</head>
+<body>
+  <header><span class="brand-mark" aria-hidden="true">A</span><span>AmTools</span><span class="header-divider">/</span><span class="muted">SQL Server</span></header>
+  <main>
+    <section class="panel" id="actions-view" aria-labelledby="actions-title">
+      <div class="eyebrow">DATABASE WORKSPACE</div>
+      <h1 id="actions-title" tabindex="-1">Connection ready</h1>
+      <p class="intro">Your connection has been saved.</p>
+      <div class="summary"><span class="dot" aria-hidden="true"></span><span id="connection-summary"></span></div>
+      <label for="database">Database</label>
+      <select id="database" disabled><option value="">Loading databases...</option></select>
+      <div class="action-buttons"><button id="read-schema" type="button" disabled>Read Schema</button><button type="button" disabled>Compare Schema</button></div>
+      <p class="hint">Read Schema shows up to 100 columns from the selected database.</p>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <div id="schema-results" class="schema-results" hidden>
+      </div>
+      <button id="disconnect" type="button">Disconnect</button>
+    </section>
+  </main>
+  <footer><span>AmTools</span><span>SQL Server connection workspace</span></footer>
+</body>
+</html>

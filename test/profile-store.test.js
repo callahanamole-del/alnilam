@@ -1,0 +1,23 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { ProfileStore } = require('../dist/main/profile-store');
+test('persists ciphertext, preserves prior profile on failure and cleans temporary files', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'amtools-test-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const crypto = { available: async () => true, encrypt: async () => Buffer.from('ciphertext'), decrypt: async () => 'plaintext secret' };
+  const store = new ProfileStore(dir, crypto);
+  assert.equal(await store.read(), null);
+  await store.save({ serverName: 'host', username: 'user' }, 'plaintext secret');
+  const prior = await fs.readFile(store.file, 'utf8');
+  assert.ok(!prior.includes('plaintext secret'));
+  await assert.rejects(store.save({ serverName: 'other', username: 'user' }, 'new secret', () => false));
+  assert.equal(await fs.readFile(store.file, 'utf8'), prior);
+  assert.deepEqual(await fs.readdir(dir), ['connection.json']);
+  crypto.available = async () => false;
+  await assert.rejects(store.save({ serverName: 'other', username: 'user' }, 'new secret'), { code: 'STORAGE_UNAVAILABLE' });
+  assert.equal(await fs.readFile(store.file, 'utf8'), prior);
+  await fs.writeFile(store.file, '{broken'); await assert.rejects(store.read());
+});

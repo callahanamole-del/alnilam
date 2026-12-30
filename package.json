@@ -1,0 +1,29 @@
+{
+  "name": "amtools-sql",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A small SQL Server connection desktop app",
+  "main": "dist/main/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.cjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prestart": "npm run build",
+    "start": "electron .",
+    "test": "node --test",
+    "test:desktop": "electron scripts/smoke.cjs",
+    "test:connection": "electron scripts/check-connection.cjs",
+    "test:navigation": "node scripts/run-navigation.cjs",
+    "pretest": "npm run build",
+    "pretest:desktop": "npm run build",
+    "pretest:connection": "npm run build",
+    "pretest:navigation": "npm run build"
+  },
+  "dependencies": {
+    "mssql": "12.8.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "electron": "45.7.0",
+    "typescript": "^7.1.2"
+  }
+}
