@@ -74,12 +74,72 @@ class Connection {
           FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id
           WHERE t.is_ms_shipped = 0 ORDER BY s.name, t.name
       `;
-      const tables = (await pool.request().query(TABLES)).recordset;
+      const COLUMNS = `
+          SELECT c.object_id, c.column_id, c.name, ts.name AS type_schema,
+                 ty.name AS data_type, ty.is_user_defined, c.max_length AS max_length_bytes,
+                 c.precision, c.scale, c.is_nullable, c.collation_name,
+                 c.is_identity, CONVERT(nvarchar(100), ic.seed_value) AS identity_seed,
+                 CONVERT(nvarchar(100), ic.increment_value) AS identity_increment,
+                 c.is_computed, cc.definition AS computed_expression, cc.is_persisted,
+                 dc.name AS default_constraint, dc.definition AS default_expression,
+                 c.is_rowguidcol, c.is_sparse, c.is_hidden, c.generated_always_type_desc
+          FROM sys.columns c
+          JOIN sys.tables t ON t.object_id = c.object_id
+          JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+          JOIN sys.schemas ts ON ts.schema_id = ty.schema_id
+          LEFT JOIN sys.identity_columns ic ON ic.object_id = c.object_id AND ic.column_id = c.column_id
+          LEFT JOIN sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id
+          LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
+          WHERE t.is_ms_shipped = 0 ORDER BY c.object_id, c.column_id
+      `;
+      const INDEXES = `
+          SELECT i.object_id, i.index_id, i.name, i.type_desc, i.is_unique,
+                 i.is_primary_key, i.is_unique_constraint, i.is_disabled, i.filter_definition,
+                 c.name AS column_name, x.key_ordinal, x.index_column_id,
+                 x.is_descending_key, x.is_included_column
+          FROM sys.indexes i
+          JOIN sys.tables t ON t.object_id = i.object_id
+          LEFT JOIN sys.index_columns x ON x.object_id = i.object_id AND x.index_id = i.index_id
+          LEFT JOIN sys.columns c ON c.object_id = x.object_id AND c.column_id = x.column_id
+          WHERE t.is_ms_shipped = 0 AND i.index_id > 0 AND i.is_hypothetical = 0
+          ORDER BY i.object_id, i.index_id, x.index_column_id
+      `;
+      const FOREIGN_KEYS = `
+          SELECT fk.object_id, fk.name, fk.parent_object_id, fk.referenced_object_id,
+                 ps.name AS source_schema, pt.name AS source_table,
+                 rs.name AS target_schema, rt.name AS target_table,
+                 pc.name AS source_column, rc.name AS target_column, fc.constraint_column_id,
+                 fk.delete_referential_action_desc AS on_delete,
+                 fk.update_referential_action_desc AS on_update,
+                 fk.is_disabled, fk.is_not_trusted, fk.is_not_for_replication
+          FROM sys.foreign_keys fk
+          JOIN sys.foreign_key_columns fc ON fc.constraint_object_id = fk.object_id
+          JOIN sys.tables pt ON pt.object_id = fk.parent_object_id
+          JOIN sys.schemas ps ON ps.schema_id = pt.schema_id
+          JOIN sys.tables rt ON rt.object_id = fk.referenced_object_id
+          JOIN sys.schemas rs ON rs.schema_id = rt.schema_id
+          JOIN sys.columns pc ON pc.object_id = pt.object_id AND pc.column_id = fc.parent_column_id
+          JOIN sys.columns rc ON rc.object_id = rt.object_id AND rc.column_id = fc.referenced_column_id
+          WHERE pt.is_ms_shipped = 0
+          ORDER BY fk.object_id, fc.constraint_column_id
+      `;
+      const CHECKS = `
+          SELECT cc.parent_object_id AS object_id, cc.name, cc.definition,
+                 cc.is_disabled, cc.is_not_trusted, cc.is_not_for_replication
+          FROM sys.check_constraints cc
+          JOIN sys.tables t ON t.object_id = cc.parent_object_id
+          WHERE t.is_ms_shipped = 0 ORDER BY cc.parent_object_id, cc.name
+      `;
+      const { recordsets: [tables, columns, indexes, foreignKeys, checks] } = await pool.request().query(`${TABLES}; ${COLUMNS}; ${INDEXES}; ${FOREIGN_KEYS}; ${CHECKS};`);
       if (this.active !== pool)
         return failure('CONNECTION_LOST');
       return {
         ok: true,
-        tables: tables
+        tables: tables,
+        columns: columns,
+        indexes: indexes,
+        foreignKeys: foreignKeys,
+        checks: checks
       };
     } catch (ex) {
       console.error(ex);

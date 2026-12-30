@@ -101,12 +101,13 @@ test('database actions require a session, escape identifiers, and sanitize query
   assert.equal((await f.connection.readSchema('master')).code, 'CONNECTION_LOST');
   await f.connection.connect(request);
   let query;
-  f.pool.request = () => ({ query: async text => { query = text; return { recordset: [{ name: 'Sample' }] }; } });
+  f.pool.request = () => ({ query: async text => { query = text; return { recordset: [{ name: 'Sample' }], recordsets: [[], []] }; } });
   assert.deepEqual((await f.connection.listDatabases()).databases, ['Sample']);
   assert.match(query, /HAS_DBACCESS/);
   assert.equal((await f.connection.readSchema(null)).ok, false);
   assert.equal((await f.connection.readSchema('Sample]; DROP TABLE Items;--')).ok, true);
-  assert.match(query, /FROM \[Sample\]\]; DROP TABLE Items;--\]\.INFORMATION_SCHEMA.COLUMNS/);
+  assert.match(query, /USE \[Sample\]\]; DROP TABLE Items;--\];/);
+  assert.match(query, /FROM sys.tables t JOIN sys.schemas/);
   f.pool.request = () => ({ query: async () => { throw new Error('private details'); } });
   for (const result of [await f.connection.listDatabases(), await f.connection.readSchema('Sample')]) {
     assert.equal(result.ok, false);
@@ -125,6 +126,35 @@ test('discard query results if the connection is disconnected during a read', as
   f.pool.request = () => ({ query: () => new Promise(resolve => { release = resolve; }) });
   const pending = f.connection.readSchema('Sample');
   await f.connection.disconnect();
-  release({ recordset: [] });
+  release({ recordsets: [[], []] });
   assert.equal((await pending).code, 'CONNECTION_LOST');
+});
+
+test('schema reads return columns, indexes, foreign keys, and checks alongside tables', async () => {
+  const f = fixture();
+  await f.connection.connect(request);
+  const tables = [{ object_id: 1, schema_name: 'dbo', name: 'Items' }];
+  const columns = [{ object_id: 1, column_id: 1, name: 'Id', data_type: 'int', type_schema: 'sys' }];
+  const indexes = [{ object_id: 1, index_id: 1, name: 'PK_Items', column_name: 'Id', key_ordinal: 1 }];
+  const foreignKeys = [{ object_id: 2, name: 'FK_Items_Parent', parent_object_id: 1, source_column: 'ParentId', target_column: 'Id', on_delete: 'CASCADE' }];
+  const checks = [{ object_id: 1, name: 'CK_Items_Id', definition: '([Id]>(0))', is_disabled: false }];
+  let query;
+  f.pool.request = () => ({ query: async text => {
+    query = text;
+    return { recordsets: [tables, columns, indexes, foreignKeys, checks] };
+  } });
+  assert.deepEqual(await f.connection.readSchema('Sample'), { ok: true, tables, columns, indexes, foreignKeys, checks });
+  assert.match(query, /USE \[Sample\];/);
+  assert.match(query, /FROM sys.columns c/);
+  assert.match(query, /ty.name AS data_type/);
+  assert.match(query, /FROM sys.indexes i/);
+  assert.match(query, /i.index_id > 0 AND i.is_hypothetical = 0/);
+  assert.match(query, /LEFT JOIN sys.index_columns/);
+  assert.match(query, /FROM sys.foreign_keys fk/);
+  assert.match(query, /ORDER BY fk.object_id, fc.constraint_column_id/);
+  assert.match(query, /FROM sys.check_constraints cc/);
+  assert.match(query, /cc.is_disabled, cc.is_not_trusted, cc.is_not_for_replication/);
+  f.pool.request = () => ({ query: async () => ({ recordsets: [[], [], [], [], []] }) });
+  assert.deepEqual(await f.connection.readSchema('Empty'), { ok: true, tables: [], columns: [], indexes: [], foreignKeys: [], checks: [] });
+  await f.connection.shutdown();
 });

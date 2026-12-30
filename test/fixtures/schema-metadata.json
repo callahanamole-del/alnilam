@@ -1,0 +1,14 @@
+{
+  "indexes": [
+    { "object_id": 1, "index_id": 2, "name": "IX_Items", "type_desc": "NONCLUSTERED", "is_unique": true, "is_primary_key": false, "is_unique_constraint": false, "is_disabled": false, "filter_definition": "([Id]>(0))", "column_name": "Id", "key_ordinal": 1, "index_column_id": 1, "is_descending_key": false, "is_included_column": false },
+    { "object_id": 1, "index_id": 2, "name": "IX_Items", "type_desc": "NONCLUSTERED", "is_unique": true, "is_primary_key": false, "is_unique_constraint": false, "is_disabled": false, "filter_definition": "([Id]>(0))", "column_name": "Name", "key_ordinal": 2, "index_column_id": 2, "is_descending_key": true, "is_included_column": false },
+    { "object_id": 1, "index_id": 2, "name": "IX_Items", "type_desc": "NONCLUSTERED", "is_unique": true, "is_primary_key": false, "is_unique_constraint": false, "is_disabled": false, "filter_definition": "([Id]>(0))", "column_name": "Description", "key_ordinal": 0, "index_column_id": 3, "is_descending_key": false, "is_included_column": true }
+  ],
+  "foreignKeys": [
+    { "object_id": 10, "name": "FK_Items_Parent", "parent_object_id": 1, "referenced_object_id": 3, "source_schema": "dbo", "source_table": "Items", "target_schema": "dbo", "target_table": "Parent", "source_column": "Id", "target_column": "Id", "constraint_column_id": 1, "on_delete": "NO_ACTION", "on_update": "NO_ACTION", "is_disabled": false, "is_not_trusted": false, "is_not_for_replication": false },
+    { "object_id": 10, "name": "FK_Items_Parent", "parent_object_id": 1, "referenced_object_id": 3, "source_schema": "dbo", "source_table": "Items", "target_schema": "dbo", "target_table": "Parent", "source_column": "Name", "target_column": "Name", "constraint_column_id": 2, "on_delete": "NO_ACTION", "on_update": "NO_ACTION", "is_disabled": false, "is_not_trusted": false, "is_not_for_replication": false }
+  ],
+  "checks": [
+    { "object_id": 1, "name": "CK_Items_Id", "definition": "([Id]>(0))", "is_disabled": false, "is_not_trusted": false, "is_not_for_replication": false }
+  ]
+}

@@ -19,11 +19,19 @@
       <div class="summary"><span class="dot" aria-hidden="true"></span><span id="connection-summary"></span></div>
       <label for="database">Database</label>
       <select id="database" disabled><option value="">Loading databases...</option></select>
-      <div class="action-buttons"><button id="read-schema" type="button" disabled>Read Schema</button><button type="button" disabled>Compare Schema</button></div>
-      <p class="hint">Read Schema shows up to 100 columns from the selected database.</p>
+      <div class="action-buttons"><button id="read-schema" type="button" disabled>Read Schema</button><button id="compare-schema" type="button" disabled>Compare Schema</button></div>
+      <button id="save-schema" type="button" hidden>Save schema</button>
+      <p class="hint">Read Schema shows tables, columns, indexes, foreign keys, and checks. Save schema includes all of this metadata.</p>
       <p id="status" class="status" role="status" aria-live="polite"></p>
-      <div id="schema-results" class="schema-results" hidden>
-      </div>
+      <section id="comparison-results" class="schema-results" aria-labelledby="comparison-caption" hidden>
+        <h2 id="comparison-caption">Schema comparison</h2>
+        <p id="comparison-context" class="hint"></p>
+        <div id="comparison-cards" class="schema-cards"></div>
+      </section>
+      <section id="schema-results" class="schema-results" aria-labelledby="schema-caption" hidden>
+        <h2 id="schema-caption"></h2>
+        <div id="schema-cards" class="schema-cards"></div>
+      </section>
       <button id="disconnect" type="button">Disconnect</button>
     </section>
   </main>

@@ -1,9 +1,11 @@
-const { app, BrowserWindow, ipcMain, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, safeStorage, dialog } = require('electron');
+const { writeFile, readFile } = require('node:fs/promises');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const sql = require('mssql');
 const { ProfileStore } = require('./profile-store');
 const { Connection } = require('./connection');
+const { parseSchemaDocument, createSchemaDocument, compareSchemas } = require('./schema-comparison');
 let window, connection, session = null, notice = null, quitting = false;
 const page = path.join(__dirname, '../renderer/index.html');
 const pageURL = pathToFileURL(page).href;
@@ -83,6 +85,52 @@ else {
     ipcMain.handle('actions:read-schema', (event, database) => {
       trusted(event, actionsURL);
       return connection.readSchema(database);
+    });
+    ipcMain.handle('actions:save-schema', async (event, json) => {
+      trusted(event, actionsURL);
+      let schema;
+      try {
+        if (typeof json !== 'string') throw new Error('Invalid schema');
+        schema = parseSchemaDocument(json);
+        if (!schema || typeof schema.database !== 'string' || !schema.database || schema.database.length > 128
+          || !Array.isArray(schema.tables) || !schema.tables.every(table => table && Array.isArray(table.columns))) throw new Error('Invalid schema');
+      } catch { return { ok: false, message: 'Read a schema before saving.' }; }
+      try {
+        const filename = `schema-${schema.database.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')}.json`;
+        const { canceled, filePath } = await dialog.showSaveDialog(window, {
+          title: 'Save schema',
+          defaultPath: filename,
+          filters: [{ name: 'JSON schema', extensions: ['json'] }]
+        });
+        if (canceled || !filePath) return { ok: true, canceled: true };
+        await writeFile(filePath, JSON.stringify(schema, null, 2) + '\n', 'utf8');
+        return { ok: true, canceled: false, filePath };
+      } catch { return { ok: false, message: 'Unable to save schema. Check the folder permissions and try again.' }; }
+    });
+    ipcMain.handle('actions:compare-schema', async (event, database) => {
+      trusted(event, actionsURL);
+      if (typeof database !== 'string' || !database || database.length > 128) return { ok: false, message: 'Select a valid database.' };
+      const pool = connection.active;
+      if (!pool) return { ok: false, message: 'Reconnect before comparing schemas.' };
+      let filePath, json;
+      try {
+        const selected = await dialog.showOpenDialog(window, {
+          title: 'Select saved schema', properties: ['openFile'],
+          filters: [{ name: 'JSON schema', extensions: ['json'] }]
+        });
+        if (selected.canceled || !selected.filePaths.length) return { ok: true, canceled: true };
+        filePath = selected.filePaths[0];
+        json = await readFile(filePath, 'utf8');
+      } catch { return { ok: false, message: 'Unable to open the schema file. Check access to the file and try again.' }; }
+      let saved;
+      try { saved = parseSchemaDocument(json); }
+      catch { return { ok: false, message: 'Invalid schema JSON. Select a file created with Save schema.' }; }
+      if (connection.active !== pool) return { ok: false, message: 'The connection changed. Reconnect and try again.' };
+      const result = await connection.readSchema(database);
+      if (!result.ok) return result;
+      const currentSchema = createSchemaDocument(database, result.tables, result.columns, result.indexes, result.foreignKeys, result.checks);
+      return { ok: true, canceled: false, fileName: path.basename(filePath), savedDatabase: saved.database,
+        currentSchema, differences: compareSchemas(saved, currentSchema) };
     });
     ipcMain.handle('actions:disconnect', async event => {
       trusted(event, actionsURL);

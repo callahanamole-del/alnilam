@@ -11,5 +11,7 @@ interface RendererElements {
   connect: HTMLButtonElement;
   database: HTMLSelectElement;
   'read-schema': HTMLButtonElement;
+  'save-schema': HTMLButtonElement;
+  'compare-schema': HTMLButtonElement;
   disconnect: HTMLButtonElement;
 }

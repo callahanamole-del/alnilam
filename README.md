@@ -1,6 +1,8 @@
 # AmTools SQL Server
 
-An Electron app with TypeScript renderer and preload scripts, JavaScript main-process code, and a VS Code-inspired dark connection form. Read Schema lists columns in the selected database; Compare Schema is a disabled placeholder.
+An Electron app with TypeScript renderer and preload scripts, JavaScript main-process code, and a VS Code-inspired dark connection form. Read Schema shows visible tables and columns in collapsible cards, with expandable sections for indexes, foreign keys, and checks. Save schema exports all of this metadata to JSON under each table. Compare Schema opens a saved JSON file and compares it against a fresh read of the selected database.
+
+Comparison shows added, removed, and changed tables, columns, indexes, foreign keys, and checks, with saved and current values side by side. Tables match by schema and name; columns, indexes, and constraints match by name. Database-specific IDs are ignored. Comparison includes column order, index key order and included columns, filters and uniqueness, foreign key mappings and referential actions, check definitions, and disabled/trust/replication flags. Older files without the new collections still open; missing collections are treated as empty and current objects appear as additions. Stored procedures are not included.
 
 ## Run
 
